@@ -67,11 +67,11 @@ async def run():
             await panel.get_by_label("Refresh", exact=True).select_option("1000")
             await page.wait_for_function("document.querySelector('.vitals-panel:not(.vitals-stale)') !== null")
             await page.wait_for_timeout(2200)
-            for detached in (False, True):
-                if detached:
-                    await panel.get_by_role("button", name="Detach", exact=True).click()
-                    await panel.locator(".vitals-meters").click()
-                details = popup if detached else panel
+            assert await panel.get_by_role("button", name="Detach").count() == 0
+            for popover in (False, True):
+                if popover:
+                    await top.click()
+                details = popup if popover else panel
                 paths = details.locator(".vitals-chart path:not(.vitals-area)")
                 assert await paths.count() == 4
                 before = await paths.evaluate_all("nodes => nodes.map(n => n.getAttribute('d'))")
@@ -93,14 +93,14 @@ async def run():
                 await page.wait_for_function("document.querySelector('.vitals-panel:not(.vitals-stale)') !== null")
                 after = await paths.evaluate_all("nodes => nodes.map(n => n.getAttribute('d'))")
                 assert all(path.count("M") >= 2 for path in after), after
-                if detached:
+                if popover:
                     await page.keyboard.press("Escape")
             await panel.get_by_role("button", name="Pause", exact=True).click()
             count = len(requests)
             await page.wait_for_timeout(1300)
             assert len(requests) == count, "Top bar continued polling while paused"
             assert not errors, errors
-            print("PASS docked/detached visibility: history retained, polling suspended, resume gaps, global pause; no page errors")
+            print("PASS sidebar/top bar visibility: history retained, polling suspended, resume gaps, global pause; no page errors")
         finally:
             await browser.close()
 

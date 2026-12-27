@@ -3,15 +3,12 @@ import { api } from "../../scripts/api.js";
 
 import { areaPath, historyPath, level, memory, percent, reading, record, selectGPU } from "./vitals_core.js";
 
-const preferences = { interval: 2000, gpu: "all", x: 80, y: 100 };
+const preferences = { interval: 2000, gpu: "all" };
 try {
     const saved = JSON.parse(localStorage.getItem("ComfyUI.Vitals.preferences"));
     if (saved && typeof saved === "object") {
         if ([1000, 2000, 5000].includes(saved.interval)) preferences.interval = saved.interval;
         if (typeof saved.gpu === "string" && /^(all|[0-9]{1,4})$/.test(saved.gpu)) preferences.gpu = saved.gpu;
-        for (const axis of ["x", "y"]) {
-            if (typeof saved[axis] === "number" && Number.isFinite(saved[axis])) preferences[axis] = saved[axis];
-        }
     }
 } catch (error) {
     console.debug("Vitals preferences unavailable:", error);
@@ -127,8 +124,6 @@ function createMonitor() {
     const pause = element("button", "", "Pause");
     pause.type = "button";
     pause.setAttribute("aria-pressed", "false");
-    const detach = element("button", "", "Detach");
-    detach.type = "button";
     const gpuLabel = element("label", "", "GPU");
     const gpuSelect = element("select");
     gpuSelect.setAttribute("aria-label", "GPU");
@@ -137,20 +132,11 @@ function createMonitor() {
     gpuSelect.append(all);
     gpuLabel.append(gpuSelect);
     gpuLabel.hidden = true;
-    const grip = element("button", "vitals-grip", "Vitals");
-    const moveIcon = element("span", "pi pi-arrows-alt");
-    moveIcon.setAttribute("aria-hidden", "true");
-    grip.prepend(moveIcon);
-    grip.type = "button";
-    grip.hidden = true;
-    grip.title = "Drag to move. Arrow keys move 10 pixels; Shift moves 40.";
-    grip.setAttribute("aria-label", "Move Vitals bar");
-    controls.append(grip, intervalLabel, gpuLabel, pause, detach);
+    controls.append(intervalLabel, gpuLabel, pause);
     const top = meters();
     top.classList.add("vitals-top");
-    const floating = meters();
     const cards = element("div", "vitals-details");
-    panel.append(header, controls, floating, cards);
+    panel.append(header, controls, cards);
     const popup = element("div", "vitals-popup vitals-details");
     popup.popover = "auto";
     popup.tabIndex = 0;
@@ -159,26 +145,21 @@ function createMonitor() {
     document.body.append(popup);
     const history = [];
     let snapshot = null;
-    let anchor = null;
+    let open = false;
     let timer = null;
     let request = null;
     let interrupted = true;
     let paused = false;
-    let detached = false;
-    let docking = false;
     let host = null;
-    let placeholder = null;
-    let drag = null;
 
     function render() {
         const gpu = selectGPU(snapshot?.gpus ?? [], gpuSelect.value);
         const values = [reading(snapshot?.cpu_percent), reading(snapshot?.ram.percent),
             reading(gpu?.utilization), memory(gpu?.memory_used, gpu?.memory_total)];
         updateMeters(top, values, paused);
-        updateMeters(floating, values, paused);
         const now = performance.now();
-        if (anchor) popup.replaceChildren(details(snapshot, history, now, "all"));
-        if (host && !detached) cards.replaceChildren(details(snapshot, history, now, gpuSelect.value));
+        if (open) popup.replaceChildren(details(snapshot, history, now, "all"));
+        if (host) cards.replaceChildren(details(snapshot, history, now, gpuSelect.value));
     }
 
     function showSnapshot(data) {
@@ -197,7 +178,6 @@ function createMonitor() {
             for (const id of ids) gpuSelect.append(new Option("GPU " + id, id));
             gpuSelect.value = ids.includes(preferences.gpu) ? preferences.gpu : "all";
             gpuLabel.hidden = ids.length < 2;
-            if (detached) clampPosition();
         }
         snapshot = data;
         record(history, performance.now(), values, interrupted, preferences.interval);
@@ -206,146 +186,44 @@ function createMonitor() {
         stale(false);
         pause.title = "Pause resource updates";
     }
-    function clampPosition(x, y) {
-        const rect = panel.getBoundingClientRect();
-        panel.style.left = `${Math.max(8, Math.min(x ?? rect.left, window.innerWidth - rect.width - 8))}px`;
-        panel.style.top = `${Math.max(8, Math.min(y ?? rect.top, window.innerHeight - rect.height - 8))}px`;
-    }
 
-    function showPlaceholder() {
-        placeholder?.remove();
-        placeholder = element("p", "vitals-placeholder", "Vitals is in the floating bar. ");
-        const dock = element("button", "", "Dock here");
-        dock.type = "button";
-        dock.addEventListener("click", dockPanel);
-        placeholder.append(dock);
-        host.append(placeholder);
-    }
-
-    function dockPanel() {
-        if (!host?.isConnected) {
-            if (docking) return;
-            docking = true;
-            const command = app.extensionManager.command;
-            const toggle = command.commands.find((item) => item.id === "Workspace.ToggleSidebarTab.comfyui-vitals");
-            if (!toggle) {
-                docking = false;
-                detach.title = "Sidebar command unavailable; open Vitals to dock";
-                return;
-            }
-            if (!toggle.active?.()) {
-                void command.execute(toggle.id, {
-                    errorHandler: (error) => {
-                        docking = false;
-                        detach.title = String(error);
-                    },
-                }).catch((error) => {
-                    docking = false;
-                    detach.title = String(error);
-                });
-            }
-            return;
-        }
-        finishDock();
-    }
-
-    function finishDock() {
-        docking = false;
-        detached = false;
-        placeholder?.remove();
-        panel.classList.remove("vitals-floating");
-        panel.style.left = "";
-        panel.style.top = "";
-        grip.hidden = true;
-        detach.textContent = "Detach";
-        host.append(panel);
-        render();
-        detach.title = "";
-        detach.focus();
-    }
-
-    detach.addEventListener("click", () => {
-        if (detached) { dockPanel(); return; }
-        detached = true;
-        panel.classList.add("vitals-floating");
-        grip.hidden = false;
-        detach.textContent = "Dock";
-        detach.title = "Open Vitals sidebar and dock";
-        document.body.append(panel);
-        showPlaceholder();
-        clampPosition(preferences.x, preferences.y);
-        detach.focus();
-    });
     gpuSelect.addEventListener("change", () => {
         preferences.gpu = gpuSelect.value;
         savePreferences();
         render();
     });
-    function savePosition() {
-        const rect = panel.getBoundingClientRect();
-        preferences.x = rect.left;
-        preferences.y = rect.top;
-        savePreferences();
-    }
-    grip.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0) return;
-        const rect = panel.getBoundingClientRect();
-        drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-        grip.setPointerCapture(event.pointerId);
-        event.preventDefault();
-    });
-    grip.addEventListener("pointermove", (event) => {
-        if (drag) clampPosition(event.clientX - drag.x, event.clientY - drag.y);
-    });
-    grip.addEventListener("pointerup", () => { drag = null; savePosition(); });
-    grip.addEventListener("lostpointercapture", () => { drag = null; });
-    grip.addEventListener("keydown", (event) => {
-        const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-        if (!delta) return;
-        event.preventDefault();
-        const rect = panel.getBoundingClientRect();
-        const step = event.shiftKey ? 40 : 10;
-        clampPosition(rect.left + delta[0] * step, rect.top + delta[1] * step);
-        savePosition();
-    });
     function positionPopup() {
-        if (!anchor) return;
-        const rect = anchor.getBoundingClientRect();
-        const top = Math.min(rect.bottom + 6, Math.max(8, innerHeight - 240));
-        popup.style.top = top + "px";
-        popup.style.maxHeight = Math.max(0, innerHeight - top - 8) + "px";
+        if (!open) return;
+        const rect = top.getBoundingClientRect();
+        const y = Math.min(rect.bottom + 6, Math.max(8, innerHeight - 240));
+        popup.style.top = y + "px";
+        popup.style.maxHeight = Math.max(0, innerHeight - y - 8) + "px";
         popup.style.left = Math.max(8, Math.min(rect.right - popup.offsetWidth, innerWidth - popup.offsetWidth - 8)) + "px";
     }
 
-    for (const button of [top, floating]) {
-        button.popoverTargetElement = popup;
-        button.addEventListener("click", event => {
-            event.preventDefault();
-            if (anchor === button) {
-                popup.hidePopover();
-                return;
-            }
-            anchor?.setAttribute("aria-expanded", "false");
-            anchor = button;
-            anchor.setAttribute("aria-expanded", "true");
-            render();
-            popup.showPopover();
-            positionPopup();
-            popup.scrollTop = 0;
-            popup.focus();
-        });
-    }
+    top.popoverTargetElement = popup;
+    top.addEventListener("click", event => {
+        event.preventDefault();
+        if (open) {
+            popup.hidePopover();
+            return;
+        }
+        open = true;
+        top.setAttribute("aria-expanded", "true");
+        render();
+        popup.showPopover();
+        positionPopup();
+        popup.scrollTop = 0;
+        popup.focus();
+    });
     popup.addEventListener("beforetoggle", event => {
         if (event.newState === "closed") {
-            anchor.setAttribute("aria-expanded", "false");
-            anchor.focus({ preventScroll: true });
-            anchor = null;
+            top.setAttribute("aria-expanded", "false");
+            top.focus({ preventScroll: true });
+            open = false;
         }
     });
-    window.addEventListener("resize", () => {
-        if (detached) clampPosition();
-        positionPopup();
-    });
+    window.addEventListener("resize", positionPopup);
 
     const visible = new Set();
     function allowed() {
@@ -432,26 +310,21 @@ function createMonitor() {
                 group?.before(top);
             } else {
                 top.remove();
-                if (anchor === top) popup.hidePopover();
+                if (open) popup.hidePopover();
                 visible.delete(top);
                 sync();
             }
         },
         mount(container) {
             host = container;
-            if (docking) finishDock();
-            else if (detached) showPlaceholder();
-            else host.append(panel);
+            host.append(panel);
             render();
         },
         unmount() {
             host = null;
-            placeholder?.remove();
-            if (!detached) {
-                panel.remove();
-                visible.delete(panel);
-                sync();
-            }
+            panel.remove();
+            visible.delete(panel);
+            sync();
         },
     };
 }

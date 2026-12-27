@@ -1,7 +1,7 @@
 # ComfyUI-Vitals - Resource monitor for ComfyUI
 
 A lightweight resource monitor for ComfyUI with CPU, RAM, NVIDIA GPU, VRAM and
-temperature readings. Click the top bar meters, open Vitals in the sidebar or detach a movable bar
+temperature readings. Click the top bar meters or open Vitals in the sidebar
 while working on your workflow. No workflow nodes or connections are required.
 
 ## Features
@@ -12,8 +12,6 @@ while working on your workflow. No workflow nodes or connections are required.
   “nearly full” at 90% or higher.
 - Automatic detection of multiple NVIDIA GPUs, with an All GPUs / individual
   GPU display filter.
-- Detachable bar with a visible move handle, keyboard movement and automatic
-  docking back into the sidebar.
 - Refresh intervals of 1, 2 or 5 seconds, plus Pause and Resume.
 - Sampling runs while any view is visible, including the top bar. Pause or hide the browser tab to stop it.
 - No chart libraries, sampling subprocesses, CUDA allocations or outbound requests.
@@ -27,10 +25,6 @@ while working on your workflow. No workflow nodes or connections are required.
 ### Sidebar
 
 <img src="preview_sidepanel.png" alt="Vitals sidebar showing CPU, RAM, GPU utilization and VRAM history graphs" width="420">
-
-### Detached bar
-
-![Detached Vitals meters with Pause and Dock controls](preview_detached.png)
 
 ## Requirements
 
@@ -90,27 +84,22 @@ installation have not been verified.
 |---|---|
 | Refresh | Choose 1, 2 or 5 seconds. Default: 2 seconds. |
 | Pause / Resume | Stop or restart resource updates. |
-| Detach | Move the monitor into a compact floating bar. |
-| Move icon / Vitals label | Drag the bar. With the handle focused, use arrow keys; hold Shift to move farther. |
-| Dock | Open the Vitals sidebar automatically and return the bar to it. |
-| Dock here | Return the floating bar to an already open Vitals sidebar. |
 | GPU | Show all detected NVIDIA GPUs or one device. Appears only with multiple GPUs. |
 
-Click the top bar or floating meters to see details for all devices. Press
+Click the top bar meters to see details for all devices. Press
 Escape or click outside to close. Narrow toolbars hide numbers first, then
 labels. At 690 px or less the top bar meters are hidden; use the sidebar. With **All GPUs**, the meters pair the busiest GPU with its own VRAM.
 Selecting a GPU changes the meters and filters the sidebar.
 
 **Settings > Vitals > Display > Show top bar meters** defaults to on and takes
 effect immediately. If the host menu is unavailable, use the sidebar.
-Closing the sidebar leaves the top bar and any detached bar running. Pause
-stops all views. To stop sampling automatically when the sidebar closes,
-dock the floating bar and turn off the top bar meters.
+Closing the sidebar leaves the top bar meters running. Pause stops all views.
+To stop sampling automatically when the sidebar closes, turn off the top bar
+meters.
 
 Graphs share a five-minute window from 0 to 100%. Gaps mark missed readings,
-including pauses and time in a hidden browser tab. Refresh, GPU selection
-and floating position are saved locally. History and detachment last only
-for the current page.
+including pauses and time in a hidden browser tab. Refresh and GPU selection
+are saved locally. History lasts only for the current page.
 
 ## Understanding the readings
 
@@ -194,7 +183,7 @@ ComfyUI server. Install Playwright in your test environment, then run
 `http://127.0.0.1:8189`) and `CHROME_PATH` to your test server and Chrome
 executable. Use a fresh test profile with the meters enabled. The test toggles the setting,
 checks popover dismissal and simulates visibility changes to verify polling
-and history gaps in the sidebar and floating bar.
+and history gaps in the sidebar and top bar details.
 
 ## Support
 

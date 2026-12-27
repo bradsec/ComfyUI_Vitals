@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 - 2026-12-27
+
+- Remove Detach and the floating bar. The top bar shows the same meters and opens the same details.
+
 ## 0.2.3 - 2026-12-27
 
 - Show VRAM in its own card, spaced like CPU and RAM. With several GPUs, each VRAM card names its GPU.
