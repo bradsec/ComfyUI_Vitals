@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 - 2026-12-27
+
+- Stop reading and returning the CPU model, architecture and core counts. The meters do not need them, and they identify the computer.
+- List everything the `/vitals/stats` endpoint returns in the README.
+
 ## 0.2.0 - 2026-12-27
 
 - Show CPU, RAM, GPU and VRAM meters in the top bar by default. Click for details or hide them in Settings > Vitals > Display.

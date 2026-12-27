@@ -5,7 +5,7 @@ import sys
 import threading
 import types
 import unittest
-from unittest.mock import AsyncMock, Mock, mock_open, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "vitals_test"
@@ -17,26 +17,20 @@ service_module = __import__(f"{PACKAGE}.service", fromlist=["SamplingService"])
 
 
 class CollectorTests(unittest.TestCase):
-    def test_cpu_model_and_counts(self):
-        with patch.object(collector_module.platform, "system", return_value="Linux"), \
-                patch("builtins.open", mock_open(read_data="processor : 0\nmodel name : Example CPU\n")), \
-                patch.object(collector_module.psutil, "cpu_count", side_effect=[8, 16]):
-            info = collector_module.cpu_details()
-        self.assertEqual(info["model"], "Example CPU")
-        self.assertEqual((info["cores"], info["threads"]), (8, 16))
-
-    def test_cpu_model_unavailable(self):
-        with patch.object(collector_module.platform, "system", return_value="Linux"), \
-                patch("builtins.open", side_effect=PermissionError("unavailable")):
-            self.assertIsNone(collector_module.cpu_details()["model"])
-
-    def test_static_cpu_details_are_collected_once(self):
+    def test_only_usage_readings_are_exposed(self):
+        nvml = types.SimpleNamespace(
+            NVMLError=RuntimeError, NVML_TEMPERATURE_GPU=0,
+            nvmlDeviceGetUtilizationRates=lambda handle: types.SimpleNamespace(gpu=5),
+            nvmlDeviceGetMemoryInfo=lambda handle: types.SimpleNamespace(used=1, total=2),
+            nvmlDeviceGetTemperature=lambda handle, sensor: 40)
         collector = collector_module.Collector()
-        collector.initialized = True
-        with patch.object(collector_module, "cpu_details", return_value={"model": "Example CPU"}) as details:
-            self.assertEqual(collector.collect()["cpu_info"]["model"], "Example CPU")
-            collector.collect()
-            details.assert_called_once()
+        collector.initialized, collector.nvml = True, nvml
+        collector.devices = [("0", "Test GPU", object())]
+        result = collector.collect()
+        self.assertEqual(set(result), {"timestamp", "cpu_percent", "ram", "gpus", "gpu_status"})
+        self.assertEqual(set(result["ram"]), {"used", "total", "percent"})
+        self.assertEqual(set(result["gpus"][0]),
+                         {"id", "name", "utilization", "memory_used", "memory_total", "temperature"})
 
     def test_cpu_baseline_pause_and_ram_available(self):
         collector = collector_module.Collector()

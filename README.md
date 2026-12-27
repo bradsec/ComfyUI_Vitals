@@ -6,7 +6,6 @@ while working on your workflow. No workflow nodes or connections are required.
 
 ## Features
 
-- CPU model, physical core and logical processor counts in the sidebar.
 - CPU and RAM usage, plus utilization, VRAM and temperature for each NVIDIA GPU.
 - Five-minute graphs and ring gauges. Blue changes to violet above 60% for
   CPU and GPU, or amber for memory. RAM and VRAM turn red and show
@@ -27,7 +26,7 @@ while working on your workflow. No workflow nodes or connections are required.
 
 ### Sidebar
 
-<img src="preview_sidepanel.png" alt="Vitals sidebar showing CPU details, RAM, GPU utilization and VRAM history graphs" width="420">
+<img src="preview_sidepanel.png" alt="Vitals sidebar showing CPU, RAM, GPU utilization and VRAM history graphs" width="420">
 
 ### Detached bar
 
@@ -130,11 +129,6 @@ for the current page.
 GPU detection runs on the first sample. Restart ComfyUI after changing drivers
 or available GPUs.
 
-CPU identity and core counts are detected once, on first demand. Linux reads
-`/proc/cpuinfo`; Windows reads the processor name from the registry. Other
-platforms show architecture and available counts when the model is unavailable.
-Click the floating meters for CPU details.
-
 ## Resource use
 
 One worker collects readings on demand. A shared one-second cache combines
@@ -142,13 +136,24 @@ requests from multiple clients. There is no background sampling loop, and
 history is kept only in the browser. An in-flight driver query may finish after
 the monitor closes.
 
-The read-only `/vitals/stats` endpoint uses the ComfyUI server's access controls.
-Clients that can access it can read system-wide resource metrics.
+## Privacy
+
+The read-only `/vitals/stats` endpoint returns only what the meters display:
+
+- CPU load, and RAM used and total.
+- For each NVIDIA GPU: index, name, load, VRAM used and total, and temperature.
+- The sample time and a short GPU status message.
+
+It does not return the CPU model, usernames, file paths, processes or network
+details. Vitals sends nothing to outside services and stores no history on disk.
+
+ComfyUI has no login, so anyone who can reach your ComfyUI server can read
+these values. ComfyUI's own `/system_stats` is open in the same way. Keep the default
+`127.0.0.1` listen address, or restrict network access, if that matters to you.
 
 ## Compatibility
 
-The meter UI was tested on **ComfyUI 0.50.0**, **frontend 1.62.3**, Linux and Chrome with simulated readings.
-Earlier backend testing used ComfyUI 0.35.0, frontend 1.52.7, **Python 3.12.12**, Linux and an
+Tested on **ComfyUI 0.50.0**, **frontend 1.62.3**, **Python 3.12.12**, Linux, Chrome and an
 NVIDIA RTX 3090. Multiple-GPU display and partial sensor failures were tested
 with simulated devices; physical multi-GPU hardware remains unverified.
 

@@ -90,9 +90,7 @@ function details(data, history, now, filter) {
         content.append(section);
         return section;
     }
-    const info = data?.cpu_info;
-    const counts = [info?.cores && `${info.cores} cores`, info?.threads && `${info.threads} logical processors`];
-    card("cpu", "CPU", info?.model || info?.architecture || "Unavailable", counts.filter(Boolean).join(" · "));
+    card("cpu", "CPU", reading(data?.cpu_percent) === null ? "Unavailable" : "System-wide load");
     const ram = data?.ram;
     const gb = 2 ** 30;
     const valid = memory(ram?.used, ram?.total) !== null;
