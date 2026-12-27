@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-27
+
+- Give VRAM its own ring gauge, with used and free memory, in the details panel and sidebar.
+
 ## 0.2.1 - 2026-12-27
 
 - Stop reading and returning the CPU model, architecture and core counts. The meters do not need them, and they identify the computer.

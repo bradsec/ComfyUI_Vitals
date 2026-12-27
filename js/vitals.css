@@ -160,7 +160,7 @@ button.vitals-meters {
     background: conic-gradient(var(--chart) var(--fill), var(--edge) 0);
     mask: radial-gradient(closest-side, transparent 81%, black 84%);
 }
-.vitals-vram, .vitals-chart { grid-column: 1 / -1; }
+.vitals-chart { grid-column: 1 / -1; }
 .vitals-chart {
     width: 100%;
     height: 40px;

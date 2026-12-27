@@ -37,7 +37,9 @@ async def run():
             popup = page.locator(".vitals-popup")
             assert "Last 5 minutes · 0 to 100%" in await popup.inner_text()
             assert "8 of 10 GB used" in await popup.inner_text()
-            assert "VRAM 12.0 of 24 GB" in await popup.inner_text()
+            assert "12.0 of 24 GB used" in await popup.inner_text()
+            assert "12.0 GB free" in await popup.inner_text()
+            assert await popup.locator(".vitals-ring").all_inner_texts() == ["35%", "80%", "75%", "50%"]
             assert await popup.locator(".vitals-card").count() == 3
             await page.keyboard.press("Escape")
             await popup.wait_for(state="hidden")

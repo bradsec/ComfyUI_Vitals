@@ -76,38 +76,36 @@ function details(data, history, now, filter) {
     const content = document.createDocumentFragment();
     content.append(element("p", "vitals-caption", "Last 5 minutes · 0 to 100%"));
     const values = history.at(-1)?.values ?? {};
-    function card(key, title, subtitle, extra) {
+    function row(key, title, lines, isMemory) {
         const value = data ? values[key] : null;
-        const section = element("section", "vitals-card");
-        section.dataset.level = level(value, key === "ram");
+        const color = level(value, isMemory);
         const ring = element("strong", "vitals-ring", percent(value));
+        ring.dataset.level = color;
         ring.style.setProperty("--fill", (value ?? 0) + "%");
         const text = element("div");
-        text.append(element("h3", "", title), element("p", "", subtitle));
-        if (extra) text.append(element("p", "", extra));
-        if (section.dataset.level === "red") text.append(element("strong", "vitals-warning", "RAM nearly full"));
-        section.append(ring, text, chart(history, key, now, section.dataset.level));
-        content.append(section);
-        return section;
+        text.append(element("h3", "", title));
+        for (const line of lines) text.append(element("p", "", line));
+        if (color === "red") text.append(element("strong", "vitals-warning", title + " nearly full"));
+        return [ring, text, chart(history, key, now, color)];
     }
-    card("cpu", "CPU", reading(data?.cpu_percent) === null ? "Unavailable" : "System-wide load");
-    const ram = data?.ram;
+    function card(...rows) {
+        const section = element("section", "vitals-card");
+        section.append(...rows.flat());
+        content.append(section);
+    }
     const gb = 2 ** 30;
-    const valid = memory(ram?.used, ram?.total) !== null;
-    card("ram", "RAM", valid ? `${Math.round(ram.used / gb)} of ${Math.round(ram.total / gb)} GB used` : "Unavailable",
-        valid ? `${((ram.total - ram.used) / gb).toFixed(1)} GB free` : "");
+    function memoryLines(used, total, digits) {
+        return memory(used, total) === null ? ["Unavailable"]
+            : [`${(used / gb).toFixed(digits)} of ${Math.round(total / gb)} GB used`,
+                `${((total - used) / gb).toFixed(1)} GB free`];
+    }
+    card(row("cpu", "CPU", [reading(data?.cpu_percent) === null ? "Unavailable" : "System-wide load"]));
+    card(row("ram", "RAM", memoryLines(data?.ram.used, data?.ram.total, 0), true));
     for (const gpu of data?.gpus ?? []) {
         if (filter !== "all" && filter !== gpu.id) continue;
         const temp = Number.isFinite(gpu.temperature) ? Math.round(gpu.temperature) + " °C" : "-- °C";
-        const section = card("gpu" + gpu.id, `GPU ${gpu.id} · ${gpu.name || "Unavailable"}`,
-            `GPU ${percent(gpu.utilization)} · ${temp}`);
-        const key = "vram" + gpu.id;
-        const color = level(values[key], true);
-        const amount = values[key] === null ? "Unavailable"
-            : `${(gpu.memory_used / gb).toFixed(1)} of ${Math.round(gpu.memory_total / gb)} GB`;
-        const label = element("p", "vitals-vram", "VRAM " + amount);
-        if (color === "red") label.append(element("strong", "vitals-warning", " · nearly full"));
-        section.append(label, chart(history, key, now, color));
+        card(row("gpu" + gpu.id, `GPU ${gpu.id} · ${gpu.name || "Unavailable"}`, [`GPU ${percent(gpu.utilization)} · ${temp}`]),
+            row("vram" + gpu.id, "VRAM", memoryLines(gpu.memory_used, gpu.memory_total, 1), true));
     }
     content.append(element("p", "vitals-caption", data?.gpu_status || "GPU unavailable"));
     return content;
