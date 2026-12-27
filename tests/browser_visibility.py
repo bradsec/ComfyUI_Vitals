@@ -40,7 +40,7 @@ async def run():
             assert "12.0 of 24 GB used" in await popup.inner_text()
             assert "12.0 GB free" in await popup.inner_text()
             assert await popup.locator(".vitals-ring").all_inner_texts() == ["35%", "80%", "75%", "50%"]
-            assert await popup.locator(".vitals-card").count() == 3
+            assert await popup.locator(".vitals-card").count() == 4
             await page.keyboard.press("Escape")
             await popup.wait_for(state="hidden")
             assert await top.evaluate("node => node === document.activeElement")

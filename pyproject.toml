@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-vitals"
-version = "0.2.2"
+version = "0.2.3"
 description = "Resource monitor for ComfyUI: live CPU, RAM, NVIDIA GPU and VRAM meters in the top bar, with a details panel, five-minute history graphs and GPU temperature."
 requires-python = ">=3.10"
 dependencies = ["psutil>=5.9.8", "nvidia-ml-py>=12.560.30"]

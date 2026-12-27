@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 - 2026-12-27
+
+- Show VRAM in its own card, spaced like CPU and RAM. With several GPUs, each VRAM card names its GPU.
+
 ## 0.2.2 - 2026-12-27
 
 - Give VRAM its own ring gauge, with used and free memory, in the details panel and sidebar.

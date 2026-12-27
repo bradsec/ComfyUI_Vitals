@@ -76,7 +76,7 @@ function details(data, history, now, filter) {
     const content = document.createDocumentFragment();
     content.append(element("p", "vitals-caption", "Last 5 minutes · 0 to 100%"));
     const values = history.at(-1)?.values ?? {};
-    function row(key, title, lines, isMemory) {
+    function card(key, title, lines, isMemory) {
         const value = data ? values[key] : null;
         const color = level(value, isMemory);
         const ring = element("strong", "vitals-ring", percent(value));
@@ -86,11 +86,8 @@ function details(data, history, now, filter) {
         text.append(element("h3", "", title));
         for (const line of lines) text.append(element("p", "", line));
         if (color === "red") text.append(element("strong", "vitals-warning", title + " nearly full"));
-        return [ring, text, chart(history, key, now, color)];
-    }
-    function card(...rows) {
         const section = element("section", "vitals-card");
-        section.append(...rows.flat());
+        section.append(ring, text, chart(history, key, now, color));
         content.append(section);
     }
     const gb = 2 ** 30;
@@ -99,13 +96,14 @@ function details(data, history, now, filter) {
             : [`${(used / gb).toFixed(digits)} of ${Math.round(total / gb)} GB used`,
                 `${((total - used) / gb).toFixed(1)} GB free`];
     }
-    card(row("cpu", "CPU", [reading(data?.cpu_percent) === null ? "Unavailable" : "System-wide load"]));
-    card(row("ram", "RAM", memoryLines(data?.ram.used, data?.ram.total, 0), true));
+    card("cpu", "CPU", [reading(data?.cpu_percent) === null ? "Unavailable" : "System-wide load"]);
+    card("ram", "RAM", memoryLines(data?.ram.used, data?.ram.total, 0), true);
     for (const gpu of data?.gpus ?? []) {
         if (filter !== "all" && filter !== gpu.id) continue;
         const temp = Number.isFinite(gpu.temperature) ? Math.round(gpu.temperature) + " °C" : "-- °C";
-        card(row("gpu" + gpu.id, `GPU ${gpu.id} · ${gpu.name || "Unavailable"}`, [`GPU ${percent(gpu.utilization)} · ${temp}`]),
-            row("vram" + gpu.id, "VRAM", memoryLines(gpu.memory_used, gpu.memory_total, 1), true));
+        card("gpu" + gpu.id, `GPU ${gpu.id} · ${gpu.name || "Unavailable"}`, [`GPU ${percent(gpu.utilization)} · ${temp}`]);
+        card("vram" + gpu.id, data.gpus.length > 1 ? `GPU ${gpu.id} VRAM` : "VRAM",
+            memoryLines(gpu.memory_used, gpu.memory_total, 1), true);
     }
     content.append(element("p", "vitals-caption", data?.gpu_status || "GPU unavailable"));
     return content;
