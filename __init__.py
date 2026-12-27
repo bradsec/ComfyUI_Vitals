@@ -1,6 +1,5 @@
 """ComfyUI-Vitals: a UI-only resource monitor."""
 
-import importlib
 import logging
 
 from aiohttp import web
@@ -11,7 +10,7 @@ from .service import SamplingService
 WEB_DIRECTORY = "./js"
 
 try:
-    api = importlib.import_module("comfy_api.latest")
+    import comfy_api.latest as api
 except ModuleNotFoundError as exc:
     if exc.name not in {"comfy_api", "comfy_api.latest"}:
         raise

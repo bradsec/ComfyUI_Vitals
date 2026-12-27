@@ -1,116 +1,186 @@
-.vitals-panel {
+.vitals-panel, .vitals-popup, .vitals-meters, .vitals-placeholder {
+    --surface: var(--comfy-menu-bg, #252525);
+    --ink: var(--fg-color, #ddd);
+    --edge: color-mix(in srgb, var(--ink) 16%, transparent);
+    color: var(--ink);
     box-sizing: border-box;
-    min-width: 0;
-    padding: 18px 14px;
-    color: var(--fg-color, #ddd);
-    background: var(--comfy-menu-bg, #252525);
     font-family: inherit;
-    font-size: 13px;
-    line-height: 1.45;
-    --vitals-accent: var(--p-primary-color, #69b9a0);
+    font-variant-numeric: tabular-nums;
 }
-.vitals-panel *, .vitals-panel *::before, .vitals-panel *::after { box-sizing: border-box; }
-.vitals-header h2 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -0.04em; }
-.vitals-header p { margin: 2px 0 18px; opacity: 0.7; }
-.vitals-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.vitals-controls label { display: flex; align-items: center; gap: 8px; }
-.vitals-controls button, .vitals-controls select {
-    min-height: 32px;
-    padding: 4px 10px;
-    border: 1px solid var(--border-color, #666);
-    border-radius: 5px;
+:is(.vitals-panel, .vitals-popup, .vitals-meters) [data-level="blue"] { --chart: light-dark(#1673cb, #60b6ff); }
+:is(.vitals-panel, .vitals-popup, .vitals-meters) [data-level="violet"] { --chart: light-dark(#7548cd, #bb9aff); }
+:is(.vitals-panel, .vitals-popup, .vitals-meters) [data-level="amber"] { --chart: light-dark(#b46a00, #ffc05c); }
+:is(.vitals-panel, .vitals-popup, .vitals-meters) [data-level="red"], .vitals-warning { --chart: light-dark(#bf3030, #ff8585); }
+.vitals-warning { color: var(--chart); }
+
+button.vitals-meters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    container-type: inline-size;
+    flex: 0 1 216px;
+    width: 216px;
+    min-width: 54px;
+    height: 32px;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: left;
+}
+.vitals-meters:hover { background: var(--edge); }
+.vitals-meters span {
+    display: grid;
+    grid-template-columns: 8px 36px;
+    gap: 0 4px;
+    align-items: center;
+    line-height: 1;
+}
+.vitals-meters small { font-size: 10px; }
+.vitals-meters b { font-size: 12px; font-weight: 700; }
+.vitals-meters i {
+    grid-row: span 2;
+    width: 8px;
+    height: 24px;
+    border-radius: 3px;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--ink) 65%, transparent);
+    overflow: hidden;
+    display: flex;
+    align-items: end;
+}
+.vitals-meters i::after { content: ""; width: 100%; height: var(--fill); background: var(--chart); }
+.vitals-missing i { background: repeating-linear-gradient(135deg, var(--edge) 0 3px, transparent 3px 6px); }
+@media (max-width: 1150px) {
+    button.vitals-top { width: 196px; flex-basis: 196px; }
+}
+@media (max-width: 900px) {
+    button.vitals-top { width: 60px; flex-basis: 60px; }
+}
+/* The host action row has no spare room here; the sidebar remains available. */
+@media (max-width: 690px) {
+    button.vitals-top { display: none; }
+}
+@container (width < 200px) {
+    .vitals-meters b { display: none; }
+    .vitals-meters span { grid-template-columns: 8px auto; }
+    .vitals-meters i { grid-row: auto; }
+}
+@container (width < 182px) {
+    .vitals-meters small { display: none; }
+    .vitals-meters span { grid-template-columns: 8px; }
+}
+
+.vitals-panel, .vitals-popup {
+    background: var(--surface);
+    padding: 14px;
+    overflow: auto;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.vitals-panel { height: 100%; width: 100%; }
+.vitals-popup, .vitals-floating {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px #0003;
+}
+.vitals-popup { width: min(370px, 100vw - 16px); overscroll-behavior: contain; }
+.vitals-header h2 { margin: 0; font-size: 21px; font-weight: 600; }
+.vitals-header p { margin: 0 0 14px; opacity: .8; }
+.vitals-controls, .vitals-controls label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.vitals-controls button, .vitals-controls select, .vitals-placeholder button {
+    padding: 5px 8px;
+    border: 1px solid var(--edge);
     background: var(--comfy-input-bg, #333);
     color: var(--input-text, #ddd);
-    font: inherit;
+    border-radius: 6px;
     cursor: pointer;
 }
-.vitals-controls button:focus-visible, .vitals-controls select:focus-visible {
-    outline: 2px solid var(--vitals-accent);
-    outline-offset: 3px;
+.vitals-controls button:hover, .vitals-placeholder button:hover { border-color: currentColor; }
+:is(.vitals-panel, .vitals-placeholder) :focus-visible, .vitals-meters:focus-visible, .vitals-popup:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
 }
-.vitals-stale .vitals-value, .vitals-stale .vitals-chart { opacity: 0.5; }
-.vitals-metric { padding: 16px 0 12px; border-bottom: 1px solid var(--border-color, #555); }
-.vitals-metric-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.vitals-metric-heading h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.07em; }
-.vitals-value { font-size: 25px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.vitals-detail { margin: 5px 0 10px; font-size: 11px; opacity: 0.75; overflow-wrap: anywhere; }
-.vitals-chart { display: block; width: 100%; height: 48px; background: linear-gradient(to top, var(--border-color, #555) 1px, transparent 1px); }
-.vitals-chart path { fill: none; stroke: var(--vitals-accent); stroke-width: 1.5; stroke-linejoin: round; }
-.vitals-device-name { margin: 20px 0 0; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
-.vitals-gpus + .vitals-detail { margin-top: 14px; }
-.vitals-footnote { margin: 18px 0 0; font-size: 11px; opacity: 0.65; }
-
-.vitals-panel [hidden] { display: none !important; }
-.vitals-metric { --vitals-load: #55bba6; }
-.vitals-metric[data-level="elevated"] { --vitals-load: #e4ae50; }
-.vitals-metric[data-level="high"] { --vitals-load: #ef8275; }
-.vitals-metric[data-level="unknown"] { --vitals-load: #999; }
-.vitals-metric .vitals-value { color: var(--vitals-load); }
-.vitals-chart path { stroke: var(--vitals-load); stroke-width: 1.8; }
-.vitals-chart { background: repeating-linear-gradient(to top, var(--border-color, #555) 0 1px, transparent 1px 24px); }
-.vitals-controls select { max-width: 110px; }
+.vitals-placeholder { padding: 12px; }
+.vitals-grip { touch-action: none; cursor: move !important; }
+.vitals-grip span { margin-right: 6px; }
 .vitals-floating {
-    position: fixed; z-index: 1100; display: flex; align-items: center; gap: 12px;
-    width: max-content; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
-    overflow: auto; padding: 8px 12px; border: 1px solid var(--border-color, #555);
-    border-radius: 8px; box-shadow: 0 4px 18px #0004;
+    z-index: 1000;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    height: auto;
+    max-height: calc(100vh - 16px);
 }
-.vitals-floating .vitals-header, .vitals-floating .vitals-footnote,
-.vitals-floating > .vitals-detail { display: none; }
-.vitals-floating .vitals-controls {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px; flex-shrink: 0; width: 208px; padding-right: 12px;
-    border-right: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+.vitals-controls [hidden], .vitals-panel:not(.vitals-floating) .vitals-meters,
+.vitals-floating .vitals-header, .vitals-floating .vitals-details { display: none; }
+.vitals-details p { margin: 0; }
+.vitals-details .vitals-caption { opacity: .8; font-size: 11px; }
+.vitals-panel .vitals-caption:first-child { margin-top: 16px; }
+.vitals-card {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    gap: 9px 12px;
+    margin: 10px 0;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--edge);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
-.vitals-floating .vitals-refresh { grid-column: 2 / -1; justify-content: flex-end; }
-.vitals-floating .vitals-gpu-filter { grid-column: 1 / -1; justify-content: space-between; }
-.vitals-floating .vitals-gpu-filter select { flex: 1; max-width: none; }
-.vitals-floating .vitals-controls > button { justify-content: center; white-space: nowrap; }
-.vitals-floating .vitals-controls label { font-size: 10px; gap: 4px; }
-.vitals-floating .vitals-controls button, .vitals-floating .vitals-controls select { padding: 3px 6px; min-height: 28px; font-size: 11px; }
-.vitals-floating .vitals-grip { display: inline-flex; align-items: center; gap: 6px; cursor: grab; touch-action: none; font-weight: 600; }
-.vitals-floating .vitals-grip:active { cursor: grabbing; }
-.vitals-floating .vitals-metric { width: 96px; flex-shrink: 0; padding: 0; border: 0; }
-.vitals-floating .vitals-value { font-size: 16px; }
-.vitals-floating .vitals-metric-heading h3 { font-size: 10px; }
-.vitals-floating .vitals-chart { height: 22px; margin-top: 3px; }
-.vitals-floating .vitals-metric .vitals-detail { display: none; }
-.vitals-floating .vitals-gpus, .vitals-floating .vitals-gpu { display: flex; align-items: center; gap: 12px; }
-.vitals-floating .vitals-device-name { width: 72px; margin: 0; font-size: 10px; max-height: 44px; overflow: hidden; }
-.vitals-placeholder { padding: 16px; font-size: 13px; }
-.vitals-placeholder button { cursor: pointer; }
-
-.vitals-device-short { display: none; }
-.vitals-floating .vitals-device-name { display: none; }
-.vitals-floating .vitals-device-short {
-    display: block; grid-column: 1 / -1; margin: 0; min-width: 0;
-    font-size: 10px; line-height: 16px; font-weight: 500;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.vitals-card h3 { font-size: 14px; margin: 0 0 2px; font-weight: 600; }
+.vitals-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    font-size: 15px;
 }
-
-/* Quiet guides and a small endpoint keep the current reading easy to locate. */
+.vitals-ring::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--chart) var(--fill), var(--edge) 0);
+    mask: radial-gradient(closest-side, transparent 81%, black 84%);
+}
+.vitals-vram, .vitals-chart { grid-column: 1 / -1; }
 .vitals-chart {
-    overflow: visible;
-    background: repeating-linear-gradient(to top, color-mix(in srgb, currentColor 10%, transparent) 0 1px, transparent 1px 24px);
+    width: 100%;
+    height: 40px;
+    background: repeating-linear-gradient(to top, var(--edge) 0 1px, transparent 1px 50%);
 }
-.vitals-chart .vitals-chart-area { fill: var(--vitals-load); fill-opacity: 0.09; stroke: none; }
-.vitals-chart-marker { fill: var(--vitals-load); }
-.vitals-metric { border-bottom-color: color-mix(in srgb, currentColor 12%, transparent); }
-.vitals-device-name { font-weight: 600; }
-.vitals-floating .vitals-chart { height: 26px; }
-.vitals-floating .vitals-metric-heading { min-height: 20px; }
-.vitals-floating { border-color: color-mix(in srgb, currentColor 20%, transparent); }
-
-.vitals-floating .vitals-gpu {
-    display: grid; grid-template-columns: 96px 96px; gap: 4px 12px;
-    padding-left: 12px;
-    border-left: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+.vitals-chart path {
+    fill: none;
+    stroke: var(--chart);
+    stroke-width: 2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
 }
-.vitals-floating > .vitals-metric { align-self: flex-end; }
-
-.vitals-compact-detail { display: none; }
-.vitals-floating .vitals-compact-detail {
-    display: block; height: 14px; margin: 3px 0 0;
-    font-size: 10px; line-height: 14px; white-space: nowrap;
-    font-variant-numeric: tabular-nums; opacity: 0.8;
+.vitals-chart .vitals-area { fill: var(--chart); fill-opacity: .22; stroke: none; }
+.vitals-stale .vitals-card, .vitals-stale .vitals-meters, .vitals-meters.vitals-stale { opacity: .65; }
+@media (forced-colors: active) {
+    .vitals-meters i, .vitals-ring::before, .vitals-chart path {
+        forced-color-adjust: none;
+        --chart: Highlight !important;
+        --edge: Canvas;
+        outline: 1px solid CanvasText;
+    }
+    .vitals-meters.vitals-stale, .vitals-stale .vitals-card, .vitals-stale .vitals-meters { opacity: 1; }
 }

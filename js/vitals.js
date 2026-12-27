@@ -1,8 +1,8 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-const HISTORY_LIMIT = 60;
-let activePanel = null;
+import { areaPath, historyPath, level, memory, percent, reading, record, selectGPU } from "./vitals_core.js";
+
 const preferences = { interval: 2000, gpu: "all", x: 80, y: 100 };
 try {
     const saved = JSON.parse(localStorage.getItem("ComfyUI.Vitals.preferences"));
@@ -28,105 +28,99 @@ function element(tag, className, text) {
     return node;
 }
 
-function percentage(value) {
-    return typeof value === "number" && Number.isFinite(value)
-        ? Math.min(100, Math.max(0, value)) : null;
+function meters() {
+    const button = element("button", "vitals-meters");
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-expanded", "false");
+    for (const label of ["CPU", "RAM", "GPU", "VRAM"]) {
+        const meter = element("span");
+        meter.append(element("i"), element("small", "", label), element("b"));
+        button.append(meter);
+    }
+    return button;
 }
 
-function bytes(value) {
-    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "N/A";
-    return `${(value / 1024 ** 3).toFixed(1)} GiB`;
+function updateMeters(button, values, paused) {
+    const labels = Array.from(button.children, (meter, i) => {
+        const value = values[i];
+        meter.dataset.level = level(value, i % 2 === 1);
+        meter.style.setProperty("--fill", (value ?? 0) + "%");
+        meter.classList.toggle("vitals-missing", value === null);
+        meter.lastChild.textContent = percent(value);
+        meter.title = meter.children[1].textContent + " " + percent(value)
+            + (meter.dataset.level === "red" ? " nearly full" : "");
+        return meter.title;
+    });
+    button.title = (paused ? "Vitals paused" : "Vitals") + ": " + labels.join(", ");
+    button.setAttribute("aria-label", button.title);
 }
 
-function memoryPercent(used, total) {
-    return typeof used === "number" && Number.isFinite(used) && used >= 0
-        && typeof total === "number" && Number.isFinite(total) && total > 0
-        ? percentage(used / total * 100) : null;
-}
-
-function metric(label) {
-    const card = element("section", "vitals-metric");
-    const heading = element("div", "vitals-metric-heading");
-    const title = element("h3", "", label);
-    const value = element("span", "vitals-value", "N/A");
-    const detail = element("p", "vitals-detail", "Waiting for data");
-    heading.append(title, value);
+function chart(history, key, now, color) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 240 48");
+    svg.setAttribute("viewBox", "0 0 300 100");
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     svg.classList.add("vitals-chart");
-    const path = document.createElementNS(svg.namespaceURI, "path");
-    path.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.dataset.level = color;
+    const line = document.createElementNS(svg.namespaceURI, "path");
+    line.setAttribute("d", historyPath(history, key, now));
     const area = document.createElementNS(svg.namespaceURI, "path");
-    area.classList.add("vitals-chart-area");
-    const marker = document.createElementNS(svg.namespaceURI, "circle");
-    marker.setAttribute("r", "2");
-    marker.classList.add("vitals-chart-marker");
-    marker.setAttribute("visibility", "hidden");
-    svg.append(area, path, marker);
-    const compactDetail = element("p", "vitals-compact-detail");
-    card.append(heading, detail, svg, compactDetail);
-    const history = [];
-    let gapPending = false;
-    return {
-        card,
-        update(next, description, compact = "") {
-            compactDetail.textContent = compact;
-            const sample = percentage(next);
-            value.textContent = sample === null ? "N/A" : `${Math.round(sample)}%`;
-            detail.textContent = description;
-            card.dataset.level = sample === null ? "unknown" : sample >= 90 ? "high" : sample >= 70 ? "elevated" : "normal";
-            card.title = `${label}: ${value.textContent}. ${description}`;
-            if (gapPending && history.length && history.at(-1) !== null) history.push(null);
-            gapPending = false;
-            history.push(sample);
-            if (history.length > HISTORY_LIMIT) history.splice(0, history.length - HISTORY_LIMIT);
-            let connected = false;
-            path.setAttribute("d", history.map((point, index) => {
-                if (point === null) { connected = false; return ""; }
-                const command = connected ? "L" : "M";
-                connected = true;
-                return `${command}${((index + HISTORY_LIMIT - history.length) * 240 / (HISTORY_LIMIT - 1)).toFixed(1)},${(47 - point * 0.46).toFixed(1)}`;
-            }).join(" "));
-            let segment = [];
-            const areas = [];
-            const finishSegment = () => {
-                if (!segment.length) return;
-                areas.push(`M${segment[0][0]},48 ${segment.map(([x, y]) => `L${x},${y}`).join(" ")} L${segment.at(-1)[0]},48 Z`);
-                segment = [];
-            };
-            history.forEach((point, index) => {
-                if (point === null) { finishSegment(); return; }
-                segment.push([((index + HISTORY_LIMIT - history.length) * 240 / (HISTORY_LIMIT - 1)).toFixed(1), (47 - point * 0.46).toFixed(1)]);
-            });
-            finishSegment();
-            area.setAttribute("d", areas.join(" "));
-            marker.setAttribute("visibility", sample === null ? "hidden" : "visible");
-            marker.setAttribute("cx", "240");
-            marker.setAttribute("cy", String(sample === null ? 47 : 47 - sample * 0.46));
-        },
-        suspend() { gapPending = true; },
-        clear() {
-            gapPending = false;
-            history.length = 0;
-            path.setAttribute("d", "");
-            area.setAttribute("d", "");
-            marker.setAttribute("visibility", "hidden");
-        },
-    };
+    area.classList.add("vitals-area");
+    area.setAttribute("d", areaPath(line.getAttribute("d")));
+    svg.append(area, line);
+    return svg;
 }
 
-function renderPanel(container) {
-    if (activePanel) {
-        activePanel.mount(container);
-        return;
+function details(data, history, now, filter) {
+    const content = document.createDocumentFragment();
+    content.append(element("p", "vitals-caption", "Last 5 minutes · 0 to 100%"));
+    const values = history.at(-1)?.values ?? {};
+    function card(key, title, subtitle, extra) {
+        const value = data ? values[key] : null;
+        const section = element("section", "vitals-card");
+        section.dataset.level = level(value, key === "ram");
+        const ring = element("strong", "vitals-ring", percent(value));
+        ring.style.setProperty("--fill", (value ?? 0) + "%");
+        const text = element("div");
+        text.append(element("h3", "", title), element("p", "", subtitle));
+        if (extra) text.append(element("p", "", extra));
+        if (section.dataset.level === "red") text.append(element("strong", "vitals-warning", "RAM nearly full"));
+        section.append(ring, text, chart(history, key, now, section.dataset.level));
+        content.append(section);
+        return section;
     }
+    const info = data?.cpu_info;
+    const counts = [info?.cores && `${info.cores} cores`, info?.threads && `${info.threads} logical processors`];
+    card("cpu", "CPU", info?.model || info?.architecture || "Unavailable", counts.filter(Boolean).join(" · "));
+    const ram = data?.ram;
+    const gb = 2 ** 30;
+    const valid = memory(ram?.used, ram?.total) !== null;
+    card("ram", "RAM", valid ? `${Math.round(ram.used / gb)} of ${Math.round(ram.total / gb)} GB used` : "Unavailable",
+        valid ? `${((ram.total - ram.used) / gb).toFixed(1)} GB free` : "");
+    for (const gpu of data?.gpus ?? []) {
+        if (filter !== "all" && filter !== gpu.id) continue;
+        const temp = Number.isFinite(gpu.temperature) ? Math.round(gpu.temperature) + " °C" : "-- °C";
+        const section = card("gpu" + gpu.id, `GPU ${gpu.id} · ${gpu.name || "Unavailable"}`,
+            `GPU ${percent(gpu.utilization)} · ${temp}`);
+        const key = "vram" + gpu.id;
+        const color = level(values[key], true);
+        const amount = values[key] === null ? "Unavailable"
+            : `${(gpu.memory_used / gb).toFixed(1)} of ${Math.round(gpu.memory_total / gb)} GB`;
+        const label = element("p", "vitals-vram", "VRAM " + amount);
+        if (color === "red") label.append(element("strong", "vitals-warning", " · nearly full"));
+        section.append(label, chart(history, key, now, color));
+    }
+    content.append(element("p", "vitals-caption", data?.gpu_status || "GPU unavailable"));
+    return content;
+}
+
+function createMonitor() {
     const panel = element("div", "vitals-panel");
     const header = element("header", "vitals-header");
     header.append(element("h2", "", "Vitals"), element("p", "", "Room to create."));
     const controls = element("div", "vitals-controls");
-    const intervalLabel = element("label", "vitals-refresh", "Refresh");
+    const intervalLabel = element("label", "", "Refresh");
     const interval = element("select");
     interval.setAttribute("aria-label", "Refresh");
     for (const seconds of [1, 2, 5]) {
@@ -141,7 +135,7 @@ function renderPanel(container) {
     pause.setAttribute("aria-pressed", "false");
     const detach = element("button", "", "Detach");
     detach.type = "button";
-    const gpuLabel = element("label", "vitals-gpu-filter", "GPU");
+    const gpuLabel = element("label", "", "GPU");
     const gpuSelect = element("select");
     gpuSelect.setAttribute("aria-label", "GPU");
     const all = element("option", "", "All GPUs");
@@ -158,34 +152,66 @@ function renderPanel(container) {
     grip.title = "Drag to move. Arrow keys move 10 pixels; Shift moves 40.";
     grip.setAttribute("aria-label", "Move Vitals bar");
     controls.append(grip, intervalLabel, gpuLabel, pause, detach);
-    const cpu = metric("CPU");
-    const ram = metric("RAM");
-    const gpuContainer = element("div", "vitals-gpus");
-    const gpuStatus = element("p", "vitals-detail");
-    const footer = element("p", "vitals-footnote", "System-wide usage. Last 60 samples, 0–100%. Teal <70%, amber 70–89%, coral ≥90%. High GPU load is normal during generation.");
-    panel.append(header, controls, cpu.card, ram.card, gpuContainer, gpuStatus, footer);
-    container.append(panel);
-
-    const gpuCards = new Map();
+    const top = meters();
+    top.classList.add("vitals-top");
+    const floating = meters();
+    const cards = element("div", "vitals-details");
+    panel.append(header, controls, floating, cards);
+    const popup = element("div", "vitals-popup vitals-details");
+    popup.popover = "auto";
+    popup.tabIndex = 0;
+    popup.setAttribute("role", "dialog");
+    popup.setAttribute("aria-label", "Vitals details");
+    document.body.append(popup);
+    const history = [];
+    let snapshot = null;
+    let anchor = null;
     let timer = null;
     let request = null;
+    let interrupted = true;
     let paused = false;
-    let visible = false;
-    let disposed = false;
     let detached = false;
     let docking = false;
-    let host = container;
+    let host = null;
     let placeholder = null;
     let drag = null;
-    let restoredGPU = false;
 
-    function filterGPUs() {
-        for (const [id, cards] of gpuCards) {
-            cards.group.hidden = gpuSelect.value !== "all" && gpuSelect.value !== id;
-        }
-        if (detached) clampPosition();
+    function render() {
+        const gpu = selectGPU(snapshot?.gpus ?? [], gpuSelect.value);
+        const values = [reading(snapshot?.cpu_percent), reading(snapshot?.ram.percent),
+            reading(gpu?.utilization), memory(gpu?.memory_used, gpu?.memory_total)];
+        updateMeters(top, values, paused);
+        updateMeters(floating, values, paused);
+        const now = performance.now();
+        if (anchor) popup.replaceChildren(details(snapshot, history, now, "all"));
+        if (host && !detached) cards.replaceChildren(details(snapshot, history, now, gpuSelect.value));
     }
 
+    function showSnapshot(data) {
+        if (!Number.isFinite(data?.timestamp) || !data.ram || !Array.isArray(data.gpus)
+            || data.gpus.some(gpu => typeof gpu?.id !== "string" || !/^\d{1,4}$/.test(gpu.id))) {
+            throw new Error("Invalid resource response");
+        }
+        const values = { cpu: reading(data.cpu_percent), ram: reading(data.ram.percent) };
+        for (const gpu of data.gpus) {
+            values["gpu" + gpu.id] = reading(gpu.utilization);
+            values["vram" + gpu.id] = memory(gpu.memory_used, gpu.memory_total);
+        }
+        const ids = data.gpus.map(gpu => gpu.id);
+        if (gpuSelect.length !== ids.length + 1 || ids.some((id, i) => gpuSelect.options[i + 1].value !== id)) {
+            gpuSelect.replaceChildren(all);
+            for (const id of ids) gpuSelect.append(new Option("GPU " + id, id));
+            gpuSelect.value = ids.includes(preferences.gpu) ? preferences.gpu : "all";
+            gpuLabel.hidden = ids.length < 2;
+            if (detached) clampPosition();
+        }
+        snapshot = data;
+        record(history, performance.now(), values, interrupted, preferences.interval);
+        interrupted = false;
+        render();
+        stale(false);
+        pause.title = "Pause resource updates";
+    }
     function clampPosition(x, y) {
         const rect = panel.getBoundingClientRect();
         panel.style.left = `${Math.max(8, Math.min(x ?? rect.left, window.innerWidth - rect.width - 8))}px`;
@@ -239,10 +265,9 @@ function renderPanel(container) {
         grip.hidden = true;
         detach.textContent = "Detach";
         host.append(panel);
-        visible = true;
-        observer.unobserve(panel);
-        observer.observe(panel);
-        if (allowed() && !timer && !request) void poll();
+        render();
+        detach.title = "";
+        detach.focus();
     }
 
     detach.addEventListener("click", () => {
@@ -255,12 +280,12 @@ function renderPanel(container) {
         document.body.append(panel);
         showPlaceholder();
         clampPosition(preferences.x, preferences.y);
-        if (allowed() && !timer && !request) void poll();
+        detach.focus();
     });
     gpuSelect.addEventListener("change", () => {
         preferences.gpu = gpuSelect.value;
         savePreferences();
-        filterGPUs();
+        render();
     });
     function savePosition() {
         const rect = panel.getBoundingClientRect();
@@ -289,93 +314,56 @@ function renderPanel(container) {
         clampPosition(rect.left + delta[0] * step, rect.top + delta[1] * step);
         savePosition();
     });
-    const onResize = () => { if (detached) clampPosition(); };
-    window.addEventListener("resize", onResize);
-
-    function clearHistory() {
-        cpu.clear();
-        ram.clear();
-        for (const gpu of gpuCards.values()) { gpu.usage.clear(); gpu.memory.clear(); }
+    function positionPopup() {
+        if (!anchor) return;
+        const rect = anchor.getBoundingClientRect();
+        const top = Math.min(rect.bottom + 6, Math.max(8, innerHeight - 240));
+        popup.style.top = top + "px";
+        popup.style.maxHeight = Math.max(0, innerHeight - top - 8) + "px";
+        popup.style.left = Math.max(8, Math.min(rect.right - popup.offsetWidth, innerWidth - popup.offsetWidth - 8)) + "px";
     }
 
-    function allowed() {
-        return !disposed && !paused && (detached || visible) && !document.hidden;
-    }
-
-    function stop(resetHistory = true) {
-        clearTimeout(timer);
-        timer = null;
-        request?.abort();
-        if (resetHistory) clearHistory();
-        else {
-            cpu.suspend();
-            ram.suspend();
-            for (const gpu of gpuCards.values()) { gpu.usage.suspend(); gpu.memory.suspend(); }
-        }
-    }
-
-    function showSnapshot(data) {
-        if (!data || typeof data !== "object" || !data.ram || !Array.isArray(data.gpus)
-            || typeof data.timestamp !== "number" || !Number.isFinite(data.timestamp)) {
-            throw new Error("Invalid resource response");
-        }
-        const info = data.cpu_info;
-        const cpuDescription = [];
-        if (typeof info?.model === "string" && info.model) cpuDescription.push(info.model);
-        else if (typeof info?.architecture === "string" && info.architecture) cpuDescription.push(`${info.architecture} · CPU model unavailable`);
-        if (Number.isInteger(info?.cores) && info.cores > 0) cpuDescription.push(`${info.cores} cores`);
-        if (Number.isInteger(info?.threads) && info.threads > 0) cpuDescription.push(`${info.threads} logical processors`);
-        cpu.update(data.cpu_percent, cpuDescription.join(" · ") || "Processor utilization");
-        ram.update(data.ram.percent, `${bytes(data.ram.used)} / ${bytes(data.ram.total)}`);
-        const current = new Set();
-        for (const device of data.gpus) {
-            if (!device || typeof device.id !== "string") continue;
-            current.add(device.id);
-            let cards = gpuCards.get(device.id);
-            if (!cards) {
-                const group = element("section", "vitals-gpu");
-                const name = element("h3", "vitals-device-name");
-                const usage = metric("GPU");
-                const memory = metric("VRAM");
-                const shortName = element("h3", "vitals-device-short");
-                group.append(name, shortName, usage.card, memory.card);
-                gpuContainer.append(group);
-                const option = element("option", "", `GPU ${device.id}`);
-                option.value = device.id;
-                gpuSelect.append(option);
-                cards = { group, name, shortName, usage, memory, option };
-                gpuCards.set(device.id, cards);
+    for (const button of [top, floating]) {
+        button.popoverTargetElement = popup;
+        button.addEventListener("click", event => {
+            event.preventDefault();
+            if (anchor === button) {
+                popup.hidePopover();
+                return;
             }
-            cards.name.textContent = `GPU ${device.id} · ${typeof device.name === "string" ? device.name : "Unknown"}`;
-            cards.option.title = cards.name.textContent;
-            cards.shortName.textContent = `GPU ${device.id} · ${typeof device.name === "string" ? device.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, "") : "Unknown"}`;
-            cards.shortName.title = cards.name.textContent;
-            const temperature = typeof device.temperature === "number" && Number.isFinite(device.temperature)
-                ? `${Math.round(device.temperature)} °C` : "Temperature N/A";
-            cards.usage.update(device.utilization, temperature);
-            const percent = memoryPercent(device.memory_used, device.memory_total);
-            const available = percent !== null && device.memory_used <= device.memory_total
-                ? bytes(device.memory_total - device.memory_used) : "N/A";
-            cards.memory.update(percent,
-                `${bytes(device.memory_used)} / ${bytes(device.memory_total)} · ${available} available`,
-                `${bytes(device.memory_used).replace(" GiB", "")} / ${bytes(device.memory_total)}`);
+            anchor?.setAttribute("aria-expanded", "false");
+            anchor = button;
+            anchor.setAttribute("aria-expanded", "true");
+            render();
+            popup.showPopover();
+            positionPopup();
+            popup.scrollTop = 0;
+            popup.focus();
+        });
+    }
+    popup.addEventListener("beforetoggle", event => {
+        if (event.newState === "closed") {
+            anchor.setAttribute("aria-expanded", "false");
+            anchor.focus({ preventScroll: true });
+            anchor = null;
         }
-        for (const [id, cards] of gpuCards) {
-            if (!current.has(id)) { cards.group.remove(); cards.option.remove(); gpuCards.delete(id); }
-        }
-        if (!restoredGPU) {
-            gpuSelect.value = gpuCards.has(preferences.gpu) ? preferences.gpu : "all";
-            restoredGPU = true;
-        }
-        if (!gpuSelect.value) gpuSelect.value = "all";
-        gpuLabel.hidden = gpuCards.size < 2;
-        filterGPUs();
-        gpuStatus.textContent = typeof data.gpu_status === "string" ? data.gpu_status : "GPU status unavailable";
-        panel.classList.remove("vitals-stale");
-        pause.title = "Pause resource updates";
+    });
+    window.addEventListener("resize", () => {
+        if (detached) clampPosition();
+        positionPopup();
+    });
+
+    const visible = new Set();
+    function allowed() {
+        return !document.hidden && !paused && visible.size > 0;
+    }
+
+    function stale(value) {
+        for (const view of [panel, top, popup]) view.classList.toggle("vitals-stale", value);
     }
 
     async function poll() {
+        timer = null;
         if (!allowed() || request) return;
         const controller = new AbortController();
         request = controller;
@@ -387,71 +375,105 @@ function renderPanel(container) {
             if (allowed() && !controller.signal.aborted) showSnapshot(data);
         } catch (error) {
             if (allowed() && (!controller.signal.aborted || controller.signal.reason?.name === "TimeoutError")) {
-                clearHistory();
-                panel.classList.add("vitals-stale");
+                snapshot = null;
+                interrupted = true;
+                render();
+                stale(true);
                 pause.title = error instanceof Error ? error.message : "Resource request failed";
             }
         } finally {
             clearTimeout(timeout);
             request = null;
-            if (allowed()) timer = setTimeout(poll, Number(interval.value));
+            if (allowed()) timer = setTimeout(poll, preferences.interval);
         }
     }
 
-    function sync(resetHistory = true) {
-        stop(resetHistory);
-        panel.classList.add("vitals-stale");
-        if (allowed()) {
-            pause.title = "Waiting for a current sample";
+    function sync() {
+        if (!allowed()) {
+            clearTimeout(timer);
+            timer = null;
+            request?.abort();
+            interrupted = true;
+            stale(true);
+        } else if (!timer && !request) {
             void poll();
-        } else {
-            pause.title = paused ? "Resume resource updates" : "Updates suspended while hidden";
         }
     }
-
     pause.addEventListener("click", () => {
         paused = !paused;
+        pause.title = paused ? "Resume resource updates" : "Waiting for a current sample";
+        render();
         pause.textContent = paused ? "Resume" : "Pause";
         pause.setAttribute("aria-pressed", String(paused));
         sync();
     });
     interval.addEventListener("change", () => {
+        clearTimeout(timer);
+        timer = null;
         preferences.interval = Number(interval.value);
         savePreferences();
         sync();
     });
-    const onVisibilityChange = () => sync(false);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    const observer = new IntersectionObserver(([entry]) => {
-        if (!detached && visible !== entry.isIntersecting) { visible = entry.isIntersecting; sync(false); }
+    document.addEventListener("visibilitychange", sync);
+    const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (entry.isIntersecting && entry.target.isConnected
+                && entry.intersectionRect.width && entry.intersectionRect.height) visible.add(entry.target);
+            else visible.delete(entry.target);
+        }
+        sync();
     });
     observer.observe(panel);
-    function dispose() {
-        disposed = true;
-        stop();
-        observer.disconnect();
-        document.removeEventListener("visibilitychange", onVisibilityChange);
-        window.removeEventListener("resize", onResize);
-        placeholder?.remove();
-        panel.remove();
-        activePanel = null;
+    observer.observe(popup);
+    const group = app.menu?.settingsGroup?.element;
+    if (group) {
+        observer.observe(top);
+    } else {
+        console.warn("ComfyUI-Vitals: menu unavailable, use the Vitals sidebar.");
     }
-    activePanel = {
-        mount(nextHost) {
-            host = nextHost;
+    render();
+    return {
+        showTop(enabled) {
+            if (enabled) {
+                group?.before(top);
+            } else {
+                top.remove();
+                if (anchor === top) popup.hidePopover();
+                visible.delete(top);
+                sync();
+            }
+        },
+        mount(container) {
+            host = container;
             if (docking) finishDock();
             else if (detached) showPlaceholder();
+            else host.append(panel);
+            render();
         },
         unmount() {
             host = null;
             placeholder?.remove();
-            if (!detached) dispose();
+            if (!detached) {
+                panel.remove();
+                visible.delete(panel);
+                sync();
+            }
         },
     };
 }
 
+const setting = "Vitals.Display.TopBar";
+let monitor;
+
 app.registerExtension({
     name: "ComfyUI.Vitals",
+    settings: [{
+        id: setting,
+        name: "Show top bar meters",
+        type: "boolean",
+        defaultValue: true,
+        onChange: value => monitor?.showTop(value),
+    }],
     setup() {
         if (typeof app.extensionManager?.registerSidebarTab !== "function") {
             console.warn("ComfyUI-Vitals requires the ComfyUI sidebar extension API.");
@@ -461,14 +483,16 @@ app.registerExtension({
         stylesheet.rel = "stylesheet";
         stylesheet.href = new URL("./vitals.css", import.meta.url).href;
         document.head.append(stylesheet);
+        monitor = createMonitor();
+        monitor.showTop(app.extensionManager.setting.get(setting) !== false);
         app.extensionManager.registerSidebarTab({
             id: "comfyui-vitals",
             icon: "pi pi-chart-line",
             title: "Vitals",
             tooltip: "ComfyUI Vitals: system resources",
             type: "custom",
-            render: renderPanel,
-            destroy: () => activePanel?.unmount(),
+            render: monitor.mount,
+            destroy: monitor.unmount,
         });
     },
 });

@@ -1,25 +1,29 @@
 # ComfyUI-Vitals - Resource monitor for ComfyUI
 
 A lightweight resource monitor for ComfyUI with CPU, RAM, NVIDIA GPU, VRAM and
-temperature readings. View usage in the sidebar or detach a compact, movable bar
+temperature readings. Click the top bar meters, open Vitals in the sidebar or detach a movable bar
 while working on your workflow. No workflow nodes or connections are required.
 
 ## Features
 
 - CPU model, physical core and logical processor counts in the sidebar.
 - CPU and RAM usage, plus utilization, VRAM and temperature for each NVIDIA GPU.
-- Shaded history graphs with a latest-reading marker and subtle guides.
-- Usage colors: teal below 70%, amber from 70% to
-  below 90%, and coral at 90% or above.
+- Five-minute graphs and ring gauges. Blue changes to violet above 60% for
+  CPU and GPU, or amber for memory. RAM and VRAM turn red and show
+  “nearly full” at 90% or higher.
 - Automatic detection of multiple NVIDIA GPUs, with an All GPUs / individual
   GPU display filter.
 - Detachable bar with a visible move handle, keyboard movement and automatic
   docking back into the sidebar.
 - Refresh intervals of 1, 2 or 5 seconds, plus Pause and Resume.
-- Sampling stops when the monitor is closed, paused or in a hidden browser tab.
+- Sampling runs while any view is visible, including the top bar. Pause or hide the browser tab to stop it.
 - No chart libraries, sampling subprocesses, CUDA allocations or outbound requests.
 
 ## Preview
+
+### Top bar and details
+
+![Top bar meters and five-minute resource details](preview_topbar.png)
 
 ### Sidebar
 
@@ -27,11 +31,11 @@ while working on your workflow. No workflow nodes or connections are required.
 
 ### Detached bar
 
-![Detached Vitals bar with compact Pause and Dock controls, CPU and RAM graphs, and GPU and VRAM readings](preview_detached.png)
+![Detached Vitals meters with Pause and Dock controls](preview_detached.png)
 
 ## Requirements
 
-- A working ComfyUI installation with the custom-sidebar extension API.
+- ComfyUI with the sidebar and settings APIs and a browser with native popover support.
 - Python 3.10 or newer, subject to your ComfyUI version's own requirements.
 - `psutil>=5.9.8` for CPU and RAM readings; ComfyUI already requires psutil.
 - `nvidia-ml-py>=12.560.30` and a working NVIDIA driver for NVIDIA GPU readings.
@@ -39,7 +43,7 @@ while working on your workflow. No workflow nodes or connections are required.
 
 CPU and RAM monitoring work without NVIDIA hardware. AMD, Intel, Apple GPU and
 MIG-specific monitoring are not implemented. An unavailable GPU sensor shows
-`N/A` without hiding other available readings. A device that cannot be enumerated
+`--` without hiding other available readings. A device that cannot be enumerated
 does not prevent detection of other GPUs.
 
 ## Installation
@@ -93,31 +97,21 @@ installation have not been verified.
 | Dock here | Return the floating bar to an already open Vitals sidebar. |
 | GPU | Show all detected NVIDIA GPUs or one device. Appears only with multiple GPUs. |
 
-Use **Dock** to return the floating bar to the sidebar, then close the sidebar
-to dismiss the monitor. **Pause** stops updates without dismissing it.
+Click the top bar or floating meters to see details for all devices. Press
+Escape or click outside to close. Narrow toolbars hide numbers first, then
+labels. At 690 px or less the top bar meters are hidden; use the sidebar. With **All GPUs**, the meters pair the busiest GPU with its own VRAM.
+Selecting a GPU changes the meters and filters the sidebar.
 
-The floating bar uses compact rows of controls beside the graphs, with an extra
-GPU selector row when multiple devices are detected.
-The floating bar keeps updating when the sidebar closes. On narrow screens or
-with many GPUs, it scrolls horizontally; selecting one GPU reduces its width.
-The floating bar groups GPU usage and VRAM beneath a shared short device name,
-with the full name in its tooltip. Used/total VRAM remains visible below its
-graph in compact mode, for example `12.0 / 24.0 GiB`.
-Hover over a metric for its memory or temperature detail. VRAM details include
-available memory, calculated from the existing total and used readings.
+**Settings > Vitals > Display > Show top bar meters** defaults to on and takes
+effect immediately. If the host menu is unavailable, use the sidebar.
+Closing the sidebar leaves the top bar and any detached bar running. Pause
+stops all views. To stop sampling automatically when the sidebar closes,
+dock the floating bar and turn off the top bar meters.
 
-Graphs hold up to 60 samples on a fixed 0 to 100% scale, with the newest reading
-on the right. The whole trace uses the current reading's color. High GPU usage
-during generation is normal; these colors indicate utilization, not faults or
-temperature warnings.
-
-History is preserved when docking, detaching or switching browser tabs. Hidden
-tabs stop polling; returning resumes updates with a break in the trace to mark
-the unsampled period. The break does not represent its duration. Pause, request
-errors, closing the monitor and refresh interval changes reset history.
-
-Refresh interval, GPU selection and floating position are saved locally in your browser. Restored positions stay within the
-viewport. History and open/closed state are not saved. Top docking is not included.
+Graphs share a five-minute window from 0 to 100%. Gaps mark missed readings,
+including pauses and time in a hidden browser tab. Refresh, GPU selection
+and floating position are saved locally. History and detachment last only
+for the current page.
 
 ## Understanding the readings
 
@@ -126,8 +120,8 @@ viewport. History and open/closed state are not saved. Top docking is not includ
 - **GPU and VRAM:** system-wide readings for each physical NVIDIA GPU visible
   to NVML. The GPU selector does not change ComfyUI's execution device. NVML
   indices are not necessarily CUDA device indices.
-- **Memory units:** GiB. Temperature is shown in degrees Celsius.
-- **N/A:** unavailable sensor or CPU baseline warmup. CPU can show N/A on the
+- **Memory units:** GB labels use 1,073,741,824 bytes per unit. Temperature is shown in degrees Celsius.
+- **-- or Unavailable** indicates a missing sensor or CPU baseline warmup. CPU can show -- on the
   first sample and after a long pause.
 - **Pause / Resume:** the button indicates whether updates are manually paused.
   Dimmed readings are stale while paused, hidden, waiting for data or offline.
@@ -139,7 +133,7 @@ or available GPUs.
 CPU identity and core counts are detected once, on first demand. Linux reads
 `/proc/cpuinfo`; Windows reads the processor name from the registry. Other
 platforms show architecture and available counts when the model is unavailable.
-The detached bar keeps CPU details in the metric tooltip.
+Click the floating meters for CPU details.
 
 ## Resource use
 
@@ -153,7 +147,8 @@ Clients that can access it can read system-wide resource metrics.
 
 ## Compatibility
 
-Tested on **ComfyUI 0.35.0**, **frontend 1.52.7**, **Python 3.12.12**, Linux and an
+The meter UI was tested on **ComfyUI 0.50.0**, **frontend 1.62.3**, Linux and Chrome with simulated readings.
+Earlier backend testing used ComfyUI 0.35.0, frontend 1.52.7, **Python 3.12.12**, Linux and an
 NVIDIA RTX 3090. Multiple-GPU display and partial sensor failures were tested
 with simulated devices; physical multi-GPU hardware remains unverified.
 
@@ -181,18 +176,20 @@ From the package directory:
 
 ```bash
 python -m unittest discover -s tests -v
+node --test tests/vitals_core.test.mjs
 node --input-type=module --check < js/vitals.js
 ```
 
 Tests require psutil and aiohttp. ComfyUI and NVIDIA hardware are not required
-for the unit tests. Node.js is needed only for the JavaScript syntax check.
+for the unit tests. Use Node.js 22.19 or later for the JavaScript checks.
 
 The optional browser regression uses Playwright against an isolated running
 ComfyUI server. Install Playwright in your test environment, then run
 `python tests/browser_visibility.py`. Set `VITALS_TEST_URL` (default
 `http://127.0.0.1:8189`) and `CHROME_PATH` to your test server and Chrome
-executable. It simulates visibility changes in the actual frontend and verifies
-history, polling suspension and resume gaps in both display modes.
+executable. Use a fresh test profile with the meters enabled. The test toggles the setting,
+checks popover dismissal and simulates visibility changes to verify polling
+and history gaps in the sidebar and floating bar.
 
 ## Support
 

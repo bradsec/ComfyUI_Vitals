@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-27
+
+- Show CPU, RAM, GPU and VRAM meters in the top bar by default. Click for details or hide them in Settings > Vitals > Display.
+- Share five-minute charts, memory warnings and GPU selection across the sidebar, floating bar and top bar. Visible meters keep sampling after the sidebar closes. Pause and hidden browser tabs stop all views.
 
 - R02: Exclude the entire local `docs/` directory from Git.
 - R03: Continue detecting other NVIDIA GPUs when a device handle or name is unavailable.

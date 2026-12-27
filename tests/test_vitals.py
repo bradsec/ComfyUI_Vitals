@@ -211,7 +211,14 @@ class RegistrationTests(unittest.TestCase):
 
     def test_unrelated_api_dependency_failure_propagates(self):
         failure = ModuleNotFoundError("No module named 'broken_dependency'", name="broken_dependency")
-        with patch("importlib.import_module", side_effect=failure):
+        real_import = __import__
+
+        def failing_import(name, *args, **kwargs):
+            if name == "comfy_api.latest":
+                raise failure
+            return real_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", failing_import):
             with self.assertRaisesRegex(ModuleNotFoundError, "broken_dependency"):
                 self.load(None)
 
