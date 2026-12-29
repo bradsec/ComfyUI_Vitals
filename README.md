@@ -70,13 +70,16 @@ root directory instead:
 .\python_embeded\python.exe -m pip install -r .\ComfyUI\custom_nodes\ComfyUI_Vitals\requirements.txt
 ```
 
-Restart ComfyUI, refresh the browser, and select **Vitals** in the left sidebar.
-There is no node to search for in the Add Node menu.
-
 ### ComfyUI Manager
 
 Use the manual installation instructions above. Manager and registry
 installation have not been verified.
+
+## Quick start
+
+Restart ComfyUI, refresh the browser, and select **Vitals** in the left sidebar.
+You should see CPU and RAM readings and graphs for any detected NVIDIA GPUs.
+There is no node to search for in the Add Node menu.
 
 ## Usage
 
@@ -189,3 +192,12 @@ and history gaps in the sidebar and top bar details.
 
 If you find this useful, please consider starring the repo. Stars help other
 people discover these nodes.
+
+You can also support development through [Ko-fi](https://ko-fi.com/bradsec)
+or [report a problem on GitHub](https://github.com/bradsec/ComfyUI_Vitals/issues).
+
+## Credits and acknowledgements
+
+- **psutil** by [Giampaolo Rodola and contributors](https://github.com/giampaolo/psutil), BSD-3-Clause. Reads CPU and RAM usage.
+- **[nvidia-ml-py](https://pypi.org/project/nvidia-ml-py/)** by [NVIDIA Corporation](https://forums.developer.nvidia.com), BSD-3-Clause. Reads GPU metrics through NVML.
+- **aiohttp** by [Nikolay Kim, Andrew Svetlov and contributors](https://github.com/aio-libs/aiohttp), Apache-2.0. Serves the local resource endpoint.
